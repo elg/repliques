@@ -86,17 +86,34 @@ export async function rehearsalView({ id, parsed, role, roleName, voices, start,
   function record(i, wrap, btn) {
     hold();
     const key = ownKey(i), box = h('div', { class: 'enregistreur', role: 'status' });
-    let rec = null;
+    let rec = null, take = null, sound = null;
     const forget = () => player.cache.delete(key);
+    const hush = () => { sound?.pause(); sound = null; };
+    const listen = () => { hush(); sound = new Audio(take.url); return sound.play().catch(() => {}); };
+    const drop = () => { hush(); if (take) URL.revokeObjectURL(take.url); take = null; };
+    const back = () => { drop(); if (player.audio.has(key)) draw('menu'); else closePanel(); };
     const draw = state => {
-      if (state === 'rec') return box.replaceChildren(h('p', {}, h('span', { class: 'puce rouge' }, 'Enregistrement en cours'), ' Dire la réplique, puis valider.'),
+      if (state === 'rec') return box.replaceChildren(h('p', {}, h('span', { class: 'puce rouge' }, 'Enregistrement en cours'), ' Dire la réplique, puis arrêter.'),
         h('div', { class: 'rangee' }, h('button', { class: 'principal', onclick: act(async () => {
-          const r = rec; rec = null; draw('envoi');
-          try {
-            await api.putAudio(id, key, await r.stop());
-            player.audio.set(key, String(Date.now())); forget(); fill(i, btn); draw('menu');
-          } catch (e) { draw('menu'); throw e; }
-        }) }, '✓ Garder'), h('button', { onclick: closePanel }, 'Annuler')));
+          const r = rec; rec = null; draw('envoi'); box.firstChild.textContent = 'Arrêt…';
+          const blob = await r.stop();
+          take = { blob, url: URL.createObjectURL(blob) };
+          draw('ecoute'); listen(); // on réentend tout de suite
+        }) }, '■ Arrêter'), h('button', { onclick: back }, 'Annuler')));
+      // Avant d'envoyer : on écoute, et on garde ou on refait. Rien n'est partagé avant « Garder ».
+      if (state === 'ecoute') return box.replaceChildren(h('p', {}, 'Écoute ton enregistrement. Il n’est pas encore partagé.'),
+        h('div', { class: 'rangee' },
+          h('button', { class: 'principal', onclick: act(async () => {
+            hush(); draw('envoi');
+            try {
+              await api.putAudio(id, key, take.blob);
+              drop(); player.audio.set(key, String(Date.now())); forget(); fill(i, btn); draw('menu');
+              notice('Ta voix est maintenant utilisée pour cette réplique.');
+            } catch (e) { draw('ecoute'); throw e; }
+          }) }, '✓ Garder'),
+          h('button', { onclick: listen }, 'Réécouter'),
+          h('button', { onclick: act(async () => { drop(); await start(); }) }, 'Refaire'),
+          h('button', { class: 'discret', onclick: back }, 'Annuler')));
       if (state === 'envoi') return box.replaceChildren(h('p', {}, 'Envoi…'));
       box.replaceChildren(h('p', {}, 'Ta voix est utilisée pour cette réplique, pour toute la troupe.'),
         h('div', { class: 'rangee' },
@@ -110,7 +127,7 @@ export async function rehearsalView({ id, parsed, role, roleName, voices, start,
     };
     const start = async () => { rec = await startRecording(pref('micro', '')); draw('rec'); };
     wrap.append(box);
-    panel = { close() { rec?.cancel(); box.remove(); } };
+    panel = { close() { rec?.cancel(); drop(); box.remove(); } };
     if (player.audio.has(key)) draw('menu');
     else { draw('envoi'); box.firstChild.textContent = 'Ouverture du micro…'; start().catch(e => { closePanel(); notice(e.message); }); }
   }
