@@ -6,6 +6,7 @@ import { canRecognize } from './listen.js';
 import { assignVoices, toggleVoice, genderOf, lineKey } from './cast.js';
 import { h, notice, go, pref, setPref, back, head, act, choice, inviteButton, VoiceWatch, duration } from './ecrans.js';
 import { rehearsalView } from './repetition.js';
+import { canRecord, startRecording } from './enregistreur.js';
 
 const root = document.getElementById('app');
 let leave = null, drawing = 0;
@@ -171,13 +172,13 @@ async function pageRecord(id, who) {
   const { parsed, role, nameOf } = await open(id), chosen = who && nameOf(who) ? who : role, top = head('Enregistrer ma voix', back(`#/piece/${id}`));
   const select = choice('qui', 'Personnage', [...(chosen ? [] : [['', 'Choisir un personnage']]), ...parsed.characters.map(c => [c.id, c.name])], chosen || '', v => v && go(`/enregistrer/${id}/${v}`));
   const intro = h('p', {}, 'Facultatif. Lire ses répliques une par une : la troupe entendra cette voix à la place de la voix artificielle. Les enregistrements sont gardés dans l’espace en ligne de la troupe.');
-  if (!globalThis.MediaRecorder || !navigator.mediaDevices) return [top, h('p', { class: 'alerte' }, 'Ce navigateur ne permet pas d’enregistrer.')];
+  if (!canRecord) return [top, h('p', { class: 'alerte' }, 'Ce navigateur ne permet pas d’enregistrer.')];
   if (!chosen) return [top, intro, ...select];
 
   const done = new Map((await api.audioList(id)).filter(a => a.key.startsWith('voix/')).map(a => [a.key, a.v])), seen = new Set();
   const lines = parsed.items.filter(i => i.type === 'replique' && i.speakers.includes(chosen) && spokenText(i.text) && !seen.has(lineKey(i)) && seen.add(lineKey(i)));
   const keyOf = i => 'voix/' + lineKey(i);
-  let at = Math.max(0, lines.findIndex(i => !done.has(keyOf(i)))), phase = 'repos', rec = null, stream = null, sound = null;
+  let at = Math.max(0, lines.findIndex(i => !done.has(keyOf(i)))), phase = 'repos', rec = null, sound = null;
   const box = h('div'), hush = () => { sound?.pause(); sound = null; };
   const move = d => { hush(); at += d; draw(); };
   const draw = () => {
@@ -198,25 +199,20 @@ async function pageRecord(id, who) {
   };
   const record = async () => {
     hush();
-    try { if (!stream?.active) stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: true, autoGainControl: true } }); }
-    catch { throw new Error('Micro non autorisé. L’autoriser dans les réglages du navigateur.'); }
-    const type = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/ogg;codecs=opus'].find(t => MediaRecorder.isTypeSupported(t)), parts = [];
-    rec = new MediaRecorder(stream, { mimeType: type, audioBitsPerSecond: 40000 });
-    rec.parts = parts;
-    rec.ondataavailable = e => parts.push(e.data);
-    rec.start(); phase = 'encours'; draw();
+    rec = await startRecording(pref('micro', ''));
+    phase = 'encours'; draw();
   };
   const stop = async () => {
-    const r = rec, i = lines[at], ended = new Promise(res => { r.onstop = res; });
+    const r = rec, i = lines[at];
     phase = 'envoi'; draw();
-    await sleep(150); r.stop(); await ended; rec = null;
+    rec = null;
     try {
-      await api.putAudio(id, keyOf(i), new Blob(r.parts, { type: r.mimeType.split(';')[0] }));
+      await api.putAudio(id, keyOf(i), await r.stop());
       done.set(keyOf(i), String(Date.now()));
       if (at < lines.length - 1) at++; else notice('Dernière réplique enregistrée.');
     } finally { phase = 'repos'; draw(); }
   };
-  leave = () => { if (rec?.state === 'recording') rec.stop(); hush(); stream?.getTracks().forEach(t => t.stop()); };
+  leave = () => { rec?.cancel(); hush(); };
   draw();
   return [top, intro, ...select, box];
 }

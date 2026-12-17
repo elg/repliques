@@ -2,7 +2,7 @@
 import { createHash, timingSafeEqual, randomUUID } from 'node:crypto';
 import { requestVoices } from './voix.js';
 
-const MAX_TEXT = 1_500_000, MAX_AUDIO = 4_000_000, MAX_PLAYS = 60;
+const MAX_TEXT = 1_500_000, MAX_LINE = 5000, MAX_EDITS = 5000, MAX_AUDIO = 4_000_000, MAX_PLAYS = 60;
 const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
 const fail = (status, message) => json({ erreur: message }, status);
 const digest = s => createHash('sha256').update(s).digest();
@@ -51,7 +51,9 @@ export async function handle(req, { store, code, enqueue }) {
     if (m === 'GET') return json(decode(play.data));
     if (m === 'PUT') {
       const body = await readPlay(req);
-      return body.error || json(await save(store, id, body));
+      if (body.error) return body.error;
+      body.options.edits = decode(play.data).options?.edits || {}; // les corrections passent par /texte
+      return json(await save(store, id, body));
     }
     if (m === 'DELETE') {
       await store.del(`pieces/${id}`); // d'abord la pièce : les travailleurs s'arrêtent
@@ -65,6 +67,16 @@ export async function handle(req, { store, code, enqueue }) {
     return fail(405, 'Action impossible.');
   }
 
+  // Correction d'une ligne : lue et réécrite ici, pour ne pas écraser celles des autres.
+  if (path[2] === 'texte' && path.length === 3 && m === 'PATCH') {
+    const b = await req.json().catch(() => null), n = b?.n;
+    if (!Number.isInteger(n) || n < 0 || n > 1e6 || typeof b.from !== 'string' || b.from.length > MAX_LINE) return fail(400, 'Demande illisible.');
+    const to = typeof b.to === 'string' ? b.to.replace(/\s+/g, ' ').trim().slice(0, MAX_LINE) : '';
+    const current = decode(play.data), edits = { ...current.options?.edits };
+    if (to && to !== b.from) edits[n] = { from: b.from, to }; else delete edits[n];
+    if (Object.keys(edits).length > MAX_EDITS) return fail(409, 'Trop de corrections sur cette pièce.');
+    return json(await save(store, id, { title: current.title, text: current.text, options: { ...current.options, edits } }));
+  }
   if (path[2] === 'voix' && path.length === 3 && m === 'POST') {
     const body = await req.json().catch(() => ({}));
     return json(await requestVoices({ store, id, play: decode(play.data), from: body.depuis, enqueue }));

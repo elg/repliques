@@ -108,3 +108,25 @@ dialog h2 { margin-top: 0; }
 .voyant div { height: .4rem; width: 8rem; border-radius: 1rem; background: var(--plan2); overflow: hidden; }
 .voyant i { display: block; height: 100%; width: 0; background: #7fbf8c; }
 .voyant button { min-height: 2rem; padding: .2rem .5rem; font-size: .85rem; text-decoration: underline; }
+
+/* Outils d'une ligne : crayon et micro, au survol sur ordinateur, sous la ligne en cours sur téléphone. */
+.ligne { position: relative; }
+.outils { display: none; gap: .3rem; }
+.outils button { width: 2.4rem; min-height: 2.4rem; padding: 0; border-radius: 50%; background: var(--plan2); display: grid; place-items: center; }
+.outils button:hover { border-color: var(--or); color: var(--or); }
+.outils svg { width: 1.15rem; height: 1.15rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+@media (hover: hover) {
+  .ligne .item { padding-right: 6rem; }
+  .outils { display: flex; position: absolute; top: .3rem; right: .3rem; opacity: 0; transition: opacity .15s; }
+  .ligne:hover .outils, .ligne:focus-within .outils { opacity: 1; }
+}
+@media (hover: none) {
+  .ligne:has(.item.actuel) .outils { display: flex; justify-content: flex-end; padding: .2rem .5rem .5rem; }
+}
+.ligne:has(.editeur, .enregistreur) .outils { display: none; }
+.marque { margin-left: .5rem; padding: 0 .4rem; border-radius: .6rem; background: var(--plan2); font-size: .72rem; letter-spacing: 0; text-transform: none; }
+.editeur, .enregistreur { background: var(--plan); border: 1px solid var(--or); border-radius: .7rem; padding: .6rem .8rem; margin: .3rem 0; }
+.editeur .nom { display: block; font-size: .8rem; letter-spacing: .04em; color: var(--doux); }
+.edition { width: 100%; min-height: 0; resize: none; overflow: hidden; font: inherit; font-size: 1.15rem; line-height: 1.45; padding: .3rem .4rem; }
+.editeur .rangee, .enregistreur .rangee { margin: .5rem 0 .2rem; }
+.editeur p, .enregistreur p { margin: .3rem 0; }

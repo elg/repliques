@@ -302,6 +302,11 @@ export function parsePlay(raw, options = {}) {
   const counts = new Map();
   for (const it of out) if (it.type === 'replique') for (const id of it.speakers) counts.set(id, (counts.get(id) || 0) + 1);
   out.forEach((it, n) => { it.n = n; delete it.pending; });
+  // Corrections faites dans l'appli : appliquées seulement si la ligne d'origine n'a pas changé.
+  for (const [n, e] of Object.entries(options.edits || {})) {
+    const it = out[n];
+    if (it && it.type !== 'acte' && it.type !== 'scene' && it.text === e.from && e.to) { it.original = it.text; it.text = e.to; }
+  }
 
   const header = lines.slice(0, start).filter(l => l && !RE_PAGE.test(l));
   const characters = [...counts].filter(([id]) => !EVERYONE.has(id))

@@ -5,7 +5,13 @@ import { words } from './follow.js';
 import { Rehearsal } from './engine.js';
 import { Listener } from './listen.js';
 import { Player } from './voices.js';
-import { h, notice, pref, setPref, back, VoiceWatch, whyMissing } from './ecrans.js';
+import { h, notice, pref, setPref, back, act, VoiceWatch, whyMissing } from './ecrans.js';
+import { lineKey } from './cast.js';
+import { canRecord, startRecording } from './enregistreur.js';
+
+const icon = d => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); s.innerHTML = d; return s; };
+const CRAYON = '<path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/>';
+const MICRO = '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>';
 
 /** Mots et blancs d'une réplique ; les indications entre parenthèses ne comptent pas. */
 function tokens(text) {
@@ -23,13 +29,91 @@ export async function rehearsalView({ id, parsed, role, roleName, voices, start,
   const etat = h('span', { class: 'etat', role: 'status' }), bar = h('i'), entendu = h('p', { class: 'entendu doux' }), volume = h('i'), voyant = h('div', { class: 'voyant', hidden: true, title: 'Volume du micro' }, h('div', {}, volume), h('button', { class: 'discret', onclick: () => askMic(true) }, 'Changer de micro'));
   const muet = h('div', { class: 'manque', hidden: true, role: 'alert' });
   let quietSince = 0;
-  const rows = items.map(i => {
+  const ownKey = i => 'voix/' + lineKey(i);
+  /** Contenu d'une ligne : nom, marques, texte (mots séparés pour mes répliques). */
+  function fill(i, btn) {
     const mine = isMine(i, role), dit = h('span', { class: 'dit' });
     if (mine) dit.append(...tokens(i.text).map(k => k.space ? k.t : Object.assign(h('span', { class: 'mot' }, k.t), { k })));
     else dit.append(i.text);
-    return h('button', { class: `item ${i.type}${mine ? ' moi' : ''}`, onclick: () => { if (begun) engine.start(i.n); else { select(i.n); watch.from = i.n; prepare(); } } },
-      i.name ? h('span', { class: 'nom' }, i.name + (i.note ? ` (${i.note})` : '')) : null, dit);
+    const marks = [i.original ? h('span', { class: 'marque' }, 'modifié') : null,
+      i.type === 'replique' && player.audio.has(ownKey(i)) ? h('span', { class: 'marque' }, 'voix enregistrée') : null].filter(Boolean);
+    btn.classList.toggle('moi', mine);
+    btn.replaceChildren(...[i.name ? h('span', { class: 'nom' }, i.name + (i.note ? ` (${i.note})` : ''), ...marks) : null, dit, ...(i.name ? [] : marks)].filter(Boolean));
+  }
+  const running = () => begun && !['pause', 'fin', 'manque', 'arret'].includes(engine.status);
+  const lignes = items.map(i => {
+    const btn = h('button', { class: `item ${i.type}`, onclick: () => { if (running()) engine.start(i.n); else { select(i.n); watch.from = i.n; prepare(); } } });
+    fill(i, btn);
+    const wrap = h('div', { class: 'ligne' }, btn);
+    if (i.type === 'replique' || i.type === 'didascalie') wrap.append(h('span', { class: 'outils' },
+      h('button', { 'aria-label': 'Corriger cette ligne', title: 'Corriger cette ligne', onclick: () => edit(i, wrap, btn) }, icon(CRAYON)),
+      i.type === 'replique' && canRecord ? h('button', { 'aria-label': 'Enregistrer cette réplique avec ma voix', title: 'Enregistrer avec ma voix', onclick: () => record(i, wrap, btn) }, icon(MICRO)) : null));
+    return wrap;
   });
+  const rows = lignes.map(w => w.firstChild);
+  let panel = null;
+  const closePanel = () => { panel?.close(); panel = null; };
+  const hold = () => { if (running()) engine.pause(); closePanel(); };
+
+  /** Crayon : la ligne devient modifiable sur place. */
+  function edit(i, wrap, btn) {
+    hold();
+    const base = i.original ?? i.text, area = h('textarea', { class: 'edition', rows: 1, 'aria-label': `Texte de la ligne${i.name ? ` de ${i.name}` : ''}` });
+    area.value = i.text;
+    const grow = () => { area.style.height = 'auto'; area.style.height = `${area.scrollHeight + 2}px`; };
+    const send = async to => {
+      const saved = await api.editLine(id, i.n, base, to), e = saved.options?.edits?.[i.n];
+      if (e) { i.text = e.to; i.original = base; } else { i.text = base; delete i.original; }
+      closePanel(); fill(i, btn); watch.tick();
+      notice(e ? 'Correction enregistrée pour toute la troupe.' : 'Texte d’origine rétabli pour toute la troupe.');
+    };
+    const valider = h('button', { class: 'principal', onclick: act(() => send(area.value)) }, '✓ Valider');
+    area.addEventListener('input', grow);
+    area.addEventListener('keydown', e => {
+      if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); valider.click(); }
+      if (e.key === 'Escape') { e.stopPropagation(); closePanel(); }
+    });
+    const box = h('div', { class: 'editeur' }, i.name ? h('span', { class: 'nom' }, i.name) : null, area,
+      h('div', { class: 'rangee' }, valider, h('button', { onclick: closePanel }, 'Annuler'),
+        i.original ? h('button', { class: 'discret', onclick: act(() => send(null)) }, 'Revenir à l’original') : null),
+      h('p', { class: 'doux' }, i.original ? `Texte d’origine : « ${base} »` : 'La correction vaut pour toute la troupe.'));
+    btn.hidden = true; wrap.append(box);
+    panel = { close() { box.remove(); btn.hidden = false; } };
+    grow(); area.focus(); area.setSelectionRange(area.value.length, area.value.length);
+  }
+
+  /** Micro : enregistrer cette réplique avec sa voix, qui remplace la voix artificielle pour toute la troupe. */
+  function record(i, wrap, btn) {
+    hold();
+    const key = ownKey(i), box = h('div', { class: 'enregistreur', role: 'status' });
+    let rec = null;
+    const forget = () => player.cache.delete(key);
+    const draw = state => {
+      if (state === 'rec') return box.replaceChildren(h('p', {}, h('span', { class: 'puce rouge' }, 'Enregistrement en cours'), ' Dire la réplique, puis valider.'),
+        h('div', { class: 'rangee' }, h('button', { class: 'principal', onclick: act(async () => {
+          const r = rec; rec = null; draw('envoi');
+          try {
+            await api.putAudio(id, key, await r.stop());
+            player.audio.set(key, String(Date.now())); forget(); fill(i, btn); draw('menu');
+          } catch (e) { draw('menu'); throw e; }
+        }) }, '✓ Garder'), h('button', { onclick: closePanel }, 'Annuler')));
+      if (state === 'envoi') return box.replaceChildren(h('p', {}, 'Envoi…'));
+      box.replaceChildren(h('p', {}, 'Ta voix est utilisée pour cette réplique, pour toute la troupe.'),
+        h('div', { class: 'rangee' },
+          h('button', { onclick: act(async () => { await player.unlock(); await player.play(i); }) }, 'Réécouter'),
+          h('button', { onclick: act(start) }, 'Refaire'),
+          h('button', { class: 'discret', onclick: act(async () => {
+            await api.removeAudio(id, key); player.audio.delete(key); forget(); fill(i, btn); closePanel(); watch.tick();
+            notice('Voix artificielle rétablie pour cette réplique.');
+          }) }, 'Revenir à la voix artificielle'),
+          h('button', { class: 'discret', onclick: closePanel }, 'Fermer')));
+    };
+    const start = async () => { rec = await startRecording(pref('micro', '')); draw('rec'); };
+    wrap.append(box);
+    panel = { close() { rec?.cancel(); box.remove(); } };
+    if (player.audio.has(key)) draw('menu');
+    else { draw('envoi'); box.firstChild.textContent = 'Ouverture du micro…'; start().catch(e => { closePanel(); notice(e.message); }); }
+  }
   const paint = () => { for (const s of rows[shown]?.querySelectorAll('.mot') || []) s.classList.toggle('fait', s.k.to <= progress && s.k.to > s.k.from); };
   function select(n) {
     if (n === shown) return;
@@ -38,11 +122,11 @@ export async function rehearsalView({ id, parsed, role, roleName, voices, start,
     shown = n; heard = ''; engine.index = n;
     rows.forEach((x, k) => x.classList.toggle('passe', k < n));
     rows[n]?.classList.add('actuel');
-    rows[n]?.scrollIntoView({ block: 'center', behavior: begun ? 'smooth' : 'auto' });
+    lignes[n]?.scrollIntoView({ block: 'center', behavior: begun ? 'smooth' : 'auto' });
   }
 
   let blur = pref('flou', '1') === '1';
-  const texte = h('div', { class: 'texte' }, rows), flou = h('button', { class: 'discret', onclick: () => { blur = !blur; setPref('flou', blur ? '1' : '0'); showBlur(); } });
+  const texte = h('div', { class: 'texte' }, lignes), flou = h('button', { class: 'discret', onclick: () => { blur = !blur; setPref('flou', blur ? '1' : '0'); showBlur(); } });
   const showBlur = () => { texte.classList.toggle('flou', blur); flou.textContent = blur ? 'Dévoiler' : 'Flouter'; };
   showBlur();
   const main = h('button', { class: 'principal', onclick: () => {
@@ -160,7 +244,7 @@ export async function rehearsalView({ id, parsed, role, roleName, voices, start,
   });
   return {
     close() {
-      engine.stop(); watch.close(); clearInterval(timer); listener.close(); player.close(); lock?.release().catch(() => {});
+      closePanel(); engine.stop(); watch.close(); clearInterval(timer); listener.close(); player.close(); lock?.release().catch(() => {});
       document.removeEventListener('keydown', keys); document.removeEventListener('visibilitychange', hide);
     },
     view: [h('div', { class: 'role' }, back(`#/piece/${id}`, 'Quitter'), h('span', {}, 'Rôle : ', h('strong', {}, roleName)), etat, flou),

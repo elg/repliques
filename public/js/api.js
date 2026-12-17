@@ -24,6 +24,7 @@ export const api = {
   audioList: id => call('GET', `plays/${id}/audio`),
   audio: (id, key, v) => call('GET', `plays/${id}/audio/${key}?v=${encodeURIComponent(v || '')}`, { raw: true }),
   putAudio: (id, key, blob) => call('PUT', `plays/${id}/audio/${key}`, { body: blob, type: blob.type || 'audio/webm' }),
+  editLine: (id, n, from, to) => call('PATCH', `plays/${id}/texte`, { body: { n, from, to } }),
   voices: (id, depuis) => call('POST', `plays/${id}/voix`, { body: { depuis } }),
   removeAudio: (id, key) => call('DELETE', `plays/${id}/audio/${key}`),
 };

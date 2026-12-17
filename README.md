@@ -5,7 +5,9 @@ Application web pour répéter un rôle de théâtre : elle dit les répliques d
 - Texte en .docx, .txt ou collé ; personnages, actes, scènes et didascalies reconnus automatiquement.
 - Une voix par personnage, choisie d'après le prénom (un clic pour passer d'homme à femme).
 - Fin de réplique détectée par la reconnaissance vocale du navigateur, ou à défaut par le silence.
-- Souffleur, répliques floutées, reprise là où l'on s'est arrêté, enregistrement de sa propre voix.
+- Souffleur, répliques floutées, reprise là où l’on s’est arrêté.
+- Correction d’une ligne pour toute la troupe (crayon), avec retour au texte d’origine.
+- Sa propre voix pour une réplique précise (micro), ou pour tout un rôle.
 - Partagée par une troupe grâce à un lien d'invitation, sans compte.
 
 Testée surtout dans Firefox et Chrome, sur Windows et Android.

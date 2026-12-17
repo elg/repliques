@@ -33,3 +33,22 @@ test('pièce et enregistrements : cycle complet', async () => {
   assert.equal((await call('GET', `plays/${p.id}`)).status, 404);
 });
 test('texte vide refusé', async () => assert.equal((await call('POST', 'plays', { title: 'x', text: ' ' })).status, 400));
+test('corriger une ligne, sans écraser les autres corrections, puis revenir à l’original', async () => {
+  const { parsePlay } = await import('../public/js/parser.js');
+  const text = 'PIERRE- Oui.\nLUCIE- Non, merci.\nPIERRE- Bon.';
+  const p = await (await call('POST', 'plays', { title: 'Corrections', text })).json();
+  assert.equal((await call('PATCH', `plays/${p.id}/texte`, { n: 0, from: 'Oui.', to: 'Vrai.' })).status, 200);
+  await call('PATCH', `plays/${p.id}/texte`, { n: 1, from: 'Non, merci.', to: '  Non   merci. ' });
+  await call('PUT', `plays/${p.id}`, { ...p, options: { voices: { pierre: { v: 'M2' } } } }); // un autre appareil, version ancienne
+  let got = await (await call('GET', `plays/${p.id}`)).json();
+  assert.equal(got.text, text);
+  assert.deepEqual(parsePlay(got.text, got.options).items.map(i => i.text), ['Vrai.', 'Non merci.', 'Bon.']);
+  assert.equal(parsePlay(got.text, got.options).items[0].original, 'Oui.');
+  assert.equal(got.options.voices.pierre.v, 'M2');
+  await call('PATCH', `plays/${p.id}/texte`, { n: 0, from: 'Oui.', to: null });
+  got = await (await call('GET', `plays/${p.id}`)).json();
+  assert.deepEqual(parsePlay(got.text, got.options).items.map(i => i.text), ['Oui.', 'Non merci.', 'Bon.']);
+  assert.equal((await call('PATCH', `plays/${p.id}/texte`, { n: 'x', from: 'Oui.' })).status, 400);
+  assert.deepEqual(parsePlay('PIERRE- Autre.', { edits: { 0: { from: 'Oui.', to: 'Vrai.' } } }).items[0].text, 'Autre.'); // texte changé : correction ignorée
+  await call('DELETE', `plays/${p.id}`);
+});
