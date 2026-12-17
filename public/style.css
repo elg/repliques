@@ -1,0 +1,110 @@
+:root {
+  color-scheme: dark;
+  --fond: #17130f; --plan: #221c16; --plan2: #2e261e; --trait: #463a2e;
+  --texte: #f3ebdd; --doux: #b9ab97; --or: #e8b04b; --encre: #1d1508; --alerte: #f09a7e;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 17px; line-height: 1.5;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--fond); color: var(--texte); }
+#app { max-width: 44rem; margin: 0 auto; padding: 0 1rem calc(2rem + env(safe-area-inset-bottom)); min-height: 100dvh; }
+h1 { font-size: 1.5rem; line-height: 1.25; margin: 0; text-wrap: balance; overflow-wrap: anywhere; }
+h2 { font-size: 1.05rem; margin: 2rem 0 .6rem; }
+p { margin: .5rem 0; }
+.doux { color: var(--doux); font-size: .9rem; }
+.alerte { color: var(--alerte); }
+[hidden] { display: none !important; }
+
+header.page { display: flex; align-items: center; gap: .75rem; padding: 1rem 0; }
+header.page h1 { flex: 1; }
+button, .bouton, select, input, textarea { font: inherit; color: inherit; }
+button, .bouton {
+  min-height: 3rem; padding: .6rem 1.1rem; border-radius: .7rem; border: 1px solid var(--trait);
+  background: var(--plan2); cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; text-align: center;
+}
+button:hover, .bouton:hover { border-color: var(--doux); }
+button:disabled { opacity: .45; cursor: default; }
+.principal { background: var(--or); color: var(--encre); border-color: var(--or); font-weight: 650; }
+.discret { background: none; border-color: transparent; color: var(--doux); padding-inline: .6rem; }
+.danger { color: var(--alerte); }
+.large { width: 100%; }
+:focus-visible { outline: 3px solid var(--or); outline-offset: 2px; }
+input, select, textarea { width: 100%; min-height: 3rem; padding: .6rem .8rem; border-radius: .7rem; border: 1px solid var(--trait); background: var(--plan); }
+textarea { min-height: 12rem; resize: vertical; }
+label { display: block; margin: 1rem 0 .3rem; }
+label .doux { display: block; }
+.rangee { display: flex; gap: .6rem; flex-wrap: wrap; margin: 1rem 0; }
+.rangee > * { flex: 1 1 9rem; }
+
+.liste { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
+.liste > li { background: var(--plan); border: 1px solid var(--trait); border-radius: .8rem; padding: .7rem .9rem; }
+.liste a.piece { display: block; color: inherit; text-decoration: none; font-weight: 600; padding: .3rem 0; }
+.roles { display: grid; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); gap: .6rem; }
+.carte-role { display: flex; flex-direction: column; border: 1px solid var(--trait); border-radius: .8rem; overflow: hidden; background: var(--plan2); }
+.carte-role button { border: 0; border-radius: 0; background: none; }
+.carte-role .nom-role { flex: 1; flex-direction: column; font-weight: 600; line-height: 1.3; min-height: 4rem; overflow-wrap: anywhere; }
+.carte-role small { font-weight: 400; color: var(--doux); }
+.carte-role .sexe { border-top: 1px solid var(--trait); min-height: 2.75rem; font-size: .9rem; color: var(--doux); text-decoration: underline; text-underline-offset: .2em; }
+.carte-role.choisi { border-color: var(--or); }
+.carte-role.choisi .nom-role { background: var(--or); color: var(--encre); }
+.carte-role.choisi small { color: inherit; }
+.depart { position: sticky; bottom: 0; background: var(--fond); padding: 1rem 0 calc(.6rem + env(safe-area-inset-bottom)); text-align: center; }
+.depart .principal { min-height: 3.6rem; font-size: 1.1rem; }
+.depot { display: flex; flex-direction: column; align-items: center; gap: .3rem; padding: 2.5rem 1rem; margin: .5rem 0 1rem; border: 2px dashed var(--or); border-radius: 1rem; background: var(--plan); text-align: center; cursor: pointer; }
+.depot input { margin-top: 1rem; border: 0; background: none; max-width: 22rem; }
+details { margin: 1.5rem 0; }
+summary { cursor: pointer; padding: .7rem 0; color: var(--doux); }
+dialog { background: var(--plan); color: var(--texte); border: 1px solid var(--trait); border-radius: 1rem; width: min(92vw, 30rem); padding: 1.2rem; }
+dialog::backdrop { background: #000a; }
+dialog h2 { margin-top: 0; }
+.inviter { color: var(--or); border-color: var(--or); background: none; }
+.puce { display: inline-block; margin: 0 0 .6rem; padding: .2rem .7rem; border-radius: 1rem; font-size: .9rem; background: var(--plan2); color: var(--doux); }
+.puce.oui { background: #23402a; color: #bfe8c8; }
+.puce.rouge { background: #6b1f14; color: #ffe3dc; }
+.arret { background: #b5371f; border-color: #b5371f; color: #fff; font-weight: 650; }
+.perso { display: grid; grid-template-columns: 1fr auto; gap: .5rem; align-items: center; }
+.perso .reglage { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
+
+/* Répétition */
+.role { position: sticky; top: 0; z-index: 2; background: var(--fond); border-bottom: 1px solid var(--trait); margin: 0 -1rem; padding: .6rem 1rem; display: flex; align-items: center; gap: .5rem; }
+.role button, .role .bouton { padding-inline: .4rem; white-space: nowrap; }
+.role strong { color: var(--or); overflow-wrap: anywhere; }
+.role .etat { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-left: auto; text-align: right; color: var(--doux); font-size: .9rem; }
+.role .etat.ecoute { color: var(--or); }
+.texte { padding: 1rem 0 13rem; }
+.item { display: block; width: 100%; text-align: left; background: none; border: 0; border-left: 4px solid transparent; border-radius: 0; padding: .55rem .5rem .55rem .9rem; min-height: 0; opacity: .75; }
+.item.actuel { opacity: 1; background: var(--plan); border-left-color: var(--doux); border-radius: 0 .7rem .7rem 0; }
+.item.moi.actuel { border-left-color: var(--or); }
+.item.acte, .item.scene { font-weight: 650; margin-top: 1.2rem; }
+.item.didascalie { font-style: italic; color: var(--doux); font-size: .95rem; }
+.item .nom { display: block; font-size: .8rem; letter-spacing: .04em; color: var(--doux); }
+.item.moi .nom { color: var(--or); }
+.item.actuel .dit { font-size: 1.25rem; line-height: 1.45; }
+.mot.fait { color: var(--or); }
+.commandes { position: fixed; inset: auto 0 0; z-index: 3; background: var(--fond); border-top: 1px solid var(--trait); padding: .6rem max(1rem, calc(50vw - 21rem)) calc(.7rem + env(safe-area-inset-bottom)); display: grid; gap: .5rem; }
+.commandes .principal { min-height: 3.6rem; font-size: 1.1rem; }
+.commandes .trois { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; }
+.entendu { margin: 0; min-height: 1.4em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; }
+.manque { background: var(--plan); border: 1px solid var(--or); border-radius: .8rem; padding: .9rem 1rem; }
+.manque .rangee { margin-bottom: 0; }
+.souffler-tout { position: fixed; z-index: 4; right: max(.5rem, calc(50vw - 21.5rem)); top: 5rem; width: 7rem; min-height: 3.4rem; padding: .5rem; line-height: 1.2; font-size: .9rem; background: var(--plan2); border-color: var(--or); color: var(--or); box-shadow: 0 4px 16px #0008; }
+.jauge { height: .3rem; background: var(--plan2); border-radius: 1rem; overflow: hidden; grid-column: 1 / -1; }
+.jauge i { display: block; height: 100%; width: 0; background: var(--or); }
+
+.carte { background: var(--plan); border: 1px solid var(--trait); border-radius: .8rem; padding: 1rem; margin: 1rem 0; }
+.carte .dit { font-size: 1.35rem; line-height: 1.5; }
+
+#avis { position: fixed; z-index: 9; top: 4.2rem; left: 50%; transform: translateX(-50%); width: min(92vw, 34rem); background: var(--texte); color: var(--encre); border-radius: .7rem; padding: .8rem 1rem; box-shadow: 0 6px 24px #0008; }
+#avis:empty { display: none; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
+
+/* Mes répliques à venir sont floutées ; les mots dits redeviennent nets. */
+.flou .moi:not(.passe, .vu) .mot:not(.fait) { filter: blur(.32em); user-select: none; }
+.mot { transition: filter .2s; }
+
+/* Volume du micro. */
+.voyant { display: flex; align-items: center; justify-content: center; gap: .8rem; }
+.voyant[hidden] { display: none; }
+.voyant div { height: .4rem; width: 8rem; border-radius: 1rem; background: var(--plan2); overflow: hidden; }
+.voyant i { display: block; height: 100%; width: 0; background: #7fbf8c; }
+.voyant button { min-height: 2rem; padding: .2rem .5rem; font-size: .85rem; text-decoration: underline; }

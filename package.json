@@ -1,0 +1,16 @@
+{
+  "name": "repliques",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "dev": "node server/dev.js",
+    "modele": "node -e \"import('./server/modele.js').then(m => m.ensureModel('.data/modele')).then(() => console.log('Modèle prêt dans .data/modele'))\""
+  },
+  "dependencies": {
+    "@breezystack/lamejs": "^1.2.7",
+    "@netlify/blobs": "^11.1.13",
+    "onnxruntime-node": "^1.31.1"
+  },
+  "license": "AGPL-3.0-or-later"
+}
